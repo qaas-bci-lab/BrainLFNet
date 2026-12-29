@@ -1,0 +1,58 @@
+# BrainLFNet inference model
+
+## Intended use
+
+Research on fast electric-field prediction and current-pattern screening
+within a fixed 72-position cap. The reference electrode is Iz. A fixed
+checkpoint maps six one-hot tissue channels and two binary electrode
+masks to one three-component response per voxel. Inputs and outputs are
+described in [PREPROCESSING.md](PREPROCESSING.md).
+
+- Three-dimensional residual encoder–decoder with multiscale source
+  re-injection and a dilated bottleneck, base width 16, 5,914,595 parameters.
+- One EMA state dictionary (epoch 99, seed 20262). The checkpoint contains
+  97 tensors and no optimizer, dataset paths or training arguments.
+- The inference code multiplies the raw network output by
+  0.11916366219520569 once. Each column represents +1 mA at its active site
+  and −1 mA at Iz. For a balanced current vector in mA, omit the Iz coefficient
+  when multiplying the leadfield by the currents.
+- For two independent carriers, the output is the maximum, over unit directions,
+  of twice the smaller absolute projection onto that direction. This operation
+  is nonlinear in the two vector fields. See [Grossman et al.](https://doi.org/10.1016/j.cell.2017.05.024).
+
+## Development and evaluation
+
+The original cohort comprised 108 IXI Hammersmith participants, split into
+70 training, 17 validation and 21 held-out test subjects. The model was
+trained for 100 epochs using AdamW with batch size one and four accumulation
+steps. A cosine schedule reduced the learning rate from 0.0004 to 0.000001.
+Weight decay was 0.0001 and gradient clipping was 1.0. Training queried
+one quarter of valid brain voxels per column per epoch, and validation
+used a fixed one-sixteenth sample. Validation vector relative L2 error
+selected the EMA checkpoint. The full held-out evaluation used all 71 columns
+on the valid GM/WM support with FP64 potential differencing for the FEM
+reference. The model weights were unchanged by this reference re-evaluation.
+
+## Data and reproducibility
+
+The [IXI Dataset](https://brain-development.org/ixi-dataset/) is available
+from its original provider under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+This package provides inference code, one checkpoint, ordered electrode names,
+example masks, tES/TI synthesis, NIfTI export and tests. The MNI152 example is separate from the IXI cohort.
+
+The study's participant-level split manifest, derived FEM reference fields,
+training and preprocessing pipelines, comparison models, ablations, optimization
+experiments and statistical evaluation scripts are not distributed here.
+The cohort counts and seed alone cannot reconstruct the participant split.
+The supplied checks test the inference software. They do not rerun the
+complete study.
+
+## Limits
+
+Outputs estimate an isotropic numerical reference and inherit its segmentation,
+conductivity and electrode assumptions. Performance on other imaging protocols,
+tissue definitions, cap layouts, electrode geometries or reference conventions
+has not been established by these examples. Maximal field location, local
+dose and off-target exposure can vary even with good global agreement.
+Confirm consequential configurations independently. This software provides
+no clinical recommendations, safety limits or evidence of efficacy.

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite BrainLFNet and the original sources for any templates you use."
+title: "BrainLFNet: Subject-Specific Leadfield Prediction for Efficient Transcranial Electrical Stimulation Field Simulation"
+type: software
+authors:
+  - family-names: Xie
+    given-names: Xu
+  - family-names: Mou
+    given-names: Huilin
+  - family-names: Sun
+    given-names: Yuchen
+  - family-names: Zhang
+    given-names: Zhe
+  - family-names: Yan
+    given-names: Jie
+  - family-names: Chen
+    given-names: Weidong
+  - family-names: Zhang
+    given-names: Shaomin
+  - family-names: Wang
+    given-names: Minmin
+keywords: [leadfield, transcranial electrical stimulation, neuroimaging]
