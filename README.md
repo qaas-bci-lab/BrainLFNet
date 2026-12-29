@@ -1,19 +1,17 @@
 # BrainLFNet
 
-BrainLFNet predicts the three Cartesian components of the electric field for
-one active electrode relative to Iz. Repeating this operation for the 71
-active positions gives a subject-specific leadfield. Change the currents
-to synthesize additional tES fields or temporal interference (TI) envelopes
+BrainLFNet predicts a subject-specific leadfield from MRI-derived head
+models. Once the 71 vector fields are available, different current patterns
+can be used to synthesize tES fields and temporal interference (TI) envelopes
 without running the network again.
 
 ![BrainLFNet workflow on MNI152](examples/mni152/BrainLFNet.gif)
 
-The MNI152 example shows how the network uses tissue and electrode masks
-to predict 71 vector fields relative to Iz. The matrix displays three
-components at 35 sampled voxels from the axial slice at z = 36 mm.
-The field maps use all GM/WM voxels in that slice. The same leadfield
-supports a five-electrode 4 × 1 montage and a two-carrier TI montage.
-The sequence is accelerated and the electrode layout is schematic.
+The MNI152 example follows the workflow from MRI segmentation and
+electrode placement to leadfield prediction, then uses the same leadfield
+for a five-electrode 4 × 1 montage and a two-carrier TI montage.
+The animation shows a sample of the matrix rows and the field maps
+at z = 36 mm. The sequence is accelerated and the electrode layout is schematic.
 
 [Input preparation](PREPROCESSING.md) · [Model and data](MODEL_CARD.md) · [Template credits](THIRD_PARTY_NOTICES.md)
 

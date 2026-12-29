@@ -43,6 +43,13 @@ class InferenceTest(unittest.TestCase):
         self.assertRaises(ValueError, columns, ["C3", "C3"])
         self.assertRaises(ValueError, load_model, self.cap)
 
+    def test_custom_isotropic_grid_warns(self):
+        self.affine = np.eye(4)
+        for path in (self.tissue, self.cap):
+            self.save(nib.load(path).get_fdata(), path)
+        with self.assertWarnsRegex(UserWarning, "Spacing differs"):
+            inputs(self.tissue, self.cap)
+
     def test_geometry(self):
         self.affine[0, 3] = 0.2
         self.save(nib.load(self.cap).get_fdata(), self.cap)

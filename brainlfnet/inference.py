@@ -50,7 +50,13 @@ def read_mask(path, maximum, reference=None):
 def inputs(tissue_path, electrode_path, valid_mask=None):
     image, tissue = read_mask(tissue_path, 5)
     spacing = nib.affines.voxel_sizes(image.affine)
-    if not np.allclose(spacing, [1.20, 0.9375, 0.9375], atol=0.01, rtol=0):
+    template = MODEL_DIR.parent / "examples" / "mni152"
+    is_template = (
+        Path(tissue_path).resolve() == template / "tissue.nii.gz"
+        and Path(electrode_path).resolve() == template / "electrodes.nii.gz"
+        and np.allclose(spacing, 1.0)
+    )
+    if not is_template and not np.allclose(spacing, [1.20, 0.9375, 0.9375], atol=0.01, rtol=0):
         warnings.warn("Spacing differs from the test cohort. No resampling is performed.")
     _, cap = read_mask(electrode_path, 72, image)
     missing = np.setdiff1d(np.arange(1, 73), np.unique(cap))

@@ -60,8 +60,9 @@ landmarks from the SPM transform and a 72-position cap with nominal disc dimensi
 16 mm diameter and 3 mm thickness. Air was mapped to 0. These prepared inputs use a
 213 × 249 × 213 grid with 1 mm spacing. They can be used directly.
 
-The test data had approximately 1.20 × 0.9375 × 0.9375 mm spacing. A spacing
-warning for the template or phantom is expected. The standard template
+The test data had approximately 1.20 × 0.9375 × 0.9375 mm spacing. For
+custom inputs, the software warns if the grid spacing differs from the
+test cohort. It preserves the supplied grid. The standard template
 demonstrates the software and does not reproduce an individual from the
 study. The offline preprocessing tools are not bundled. See the
 [template citations and license](THIRD_PARTY_NOTICES.md).

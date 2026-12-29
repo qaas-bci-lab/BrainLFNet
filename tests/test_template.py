@@ -1,12 +1,20 @@
 import unittest
+import warnings
 from pathlib import Path
 
 import numpy as np
 
-from brainlfnet.inference import read_mask
+from brainlfnet.inference import inputs, read_mask
 
 
 class TemplateTest(unittest.TestCase):
+    def test_template_keeps_native_grid_without_warning(self):
+        root = Path(__file__).resolve().parents[1] / "examples/mni152"
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UserWarning)
+            image, _, _, _ = inputs(root / "tissue.nii.gz", root / "electrodes.nii.gz")
+        self.assertEqual(image.header.get_zooms(), (1.0, 1.0, 1.0))
+
     def test_prepared_template(self):
         root = Path(__file__).resolve().parents[1] / "examples/mni152"
         image, tissue = read_mask(root / "tissue.nii.gz", 5)
