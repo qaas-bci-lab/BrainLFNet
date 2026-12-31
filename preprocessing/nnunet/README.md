@@ -7,13 +7,6 @@ and two ROAST resources, `eTPM.nii` and `capInfo.xlsx`. See the
 
 ## TI montage comparison
 
-In an earlier internal comparison involving 10 subjects and 37 evaluable
-regions of interest (ROIs), TI montages selected with the nnU-Net workflow
-showed approximately **1–4%** additional loss in the optimization objective
-on average relative to montages selected with the SPM workflow. Three
-additional ROIs did not meet the minimum size criterion. Losses were larger
-for some individual targets.
-
-This estimate concerns the TI optimization objective only. It does not
-measure whole-brain field error or guarantee performance for a particular
-target. Inspect the masks and verify target-specific results independently.
+In an earlier comparison, TI montages selected with nnU-Net showed an average
+additional loss of approximately **1%–4%** in the optimization objective
+relative to those selected with SPM.
