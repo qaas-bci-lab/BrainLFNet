@@ -23,3 +23,6 @@ The original IXI images are not included.
 The [software license](LICENSE) covers the implementation. The MNI152 example
 has its own [third-party terms](THIRD_PARTY_NOTICES.md). See the
 [model card](MODEL_CARD.md) for intended use, training details and limitations.
+
+The optional [FullHead T1 segmentation parameters](preprocessing/nnunet/model/README.md)
+have a separate noncommercial license (CC BY-NC-SA 4.0).

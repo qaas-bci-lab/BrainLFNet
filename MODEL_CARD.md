@@ -37,15 +37,19 @@ reference. The model weights were unchanged by this reference re-evaluation.
 
 The [IXI Dataset](https://brain-development.org/ixi-dataset/) is available
 from its original provider under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
-This package provides inference code, one checkpoint, ordered electrode names,
+This package provides inference code, a BrainLFNet checkpoint, ordered electrode names,
 example masks, tES/TI synthesis, NIfTI export and tests. The MNI152 example is separate from the IXI cohort.
 
 The study's participant-level split manifest, derived FEM reference fields,
-training and preprocessing pipelines, comparison models, ablations, optimization
+training pipelines, comparison models, ablations, optimization
 experiments and statistical evaluation scripts are not distributed here.
 The cohort counts and seed alone cannot reconstruct the participant split.
 The supplied checks test the inference software. They do not rerun the
 complete study.
+
+The optional [MRI preparation tools](PREPROCESSING.md) produce compatible
+input volumes. The FullHead T1 segmentation model is a separate convenience
+option. It was not used to train or evaluate the published BrainLFNet model.
 
 ## Limits
 

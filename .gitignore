@@ -19,3 +19,4 @@ outputs/
 *.pos
 *.msh
 *.log
+!preprocessing/nnunet/model/fullhead_t1.pt

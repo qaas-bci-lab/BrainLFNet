@@ -1,0 +1,4 @@
+-r requirements.txt
+nnunetv2==2.8.1
+scipy>=1.11,<2
+openpyxl>=3.1,<4

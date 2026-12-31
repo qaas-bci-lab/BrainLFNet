@@ -1,0 +1,21 @@
+{
+  "name": "Dataset501_FullHeadT1",
+  "description": "Full-head T1-weighted MRI with 7-class segmentation",
+  "reference": "https://www.kaggle.com/datasets/andrewbirnbaum/full-head-mri-and-segmentation-of-stroke-patients",
+  "licence": "CC BY-NC-SA 4.0",
+  "channel_names": {
+    "0": "T1"
+  },
+  "labels": {
+    "background": 0,
+    "gray matter": 1,
+    "white matter": 2,
+    "CSF": 3,
+    "bone": 4,
+    "skin/non-brain soft tissue": 5,
+    "air cavity": 6
+  },
+  "numTraining": 64,
+  "file_ending": ".nii.gz",
+  "overwrite_image_orientation": "RAS"
+}

@@ -3,3 +3,4 @@
 *.gz binary
 *.png binary
 *.gif binary
+preprocessing/nnunet/model/fullhead_t1.pt filter=lfs diff=lfs merge=lfs -text

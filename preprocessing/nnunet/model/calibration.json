@@ -1,0 +1,14 @@
+{
+  "checkpoint_sha256": "9c174395ac2e3aa9168f7c11999df468578580c357423347b20015d759d96ac4",
+  "model_label_order": "verified",
+  "log_probability_bias": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.939320518664167,
+    2.7414908668074545,
+    -0.42703213927335354
+  ],
+  "preserve_uncalibrated_intracranial": true
+}

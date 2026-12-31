@@ -31,7 +31,16 @@ python -m unittest discover -s tests -v
 For GPU inference, install a [PyTorch build](https://pytorch.org/get-started/locally/)
 compatible with your CUDA driver before installing the requirements.
 Full-volume inference is memory intensive. Use `--device cpu` if GPU
-memory is insufficient. The checkpoint is included as an ordinary file.
+memory is insufficient. The BrainLFNet checkpoint is included as an ordinary file.
+
+## Start with your MRI
+
+[Prepare subject-specific inputs](PREPROCESSING.md) with one of two optional
+Python commands. Use **ROAST** with MATLAB and SPM12 for the study workflow
+(T1 with optional T2). Use **nnU-Net** for T1-only processing without MATLAB
+or SPM. Both require external ROAST resources. The nnU-Net route uses
+additional dependencies and separately licensed segmentation weights.
+Both produce aligned masks for the same prediction and synthesis commands.
 
 ## Try the MNI152 template
 
@@ -100,7 +109,7 @@ fixtures and do not specify a treatment protocol.
 
 ## Scope and attribution
 
-This distribution covers model inference, field synthesis and visualization.
+This distribution covers MRI preprocessing, inference, field synthesis and visualization.
 See [the model card](MODEL_CARD.md) for the evaluated setting, limitations
 and availability of study materials. Please cite the work listed in
 [CITATION.cff](CITATION.cff) and acknowledge the [template sources](THIRD_PARTY_NOTICES.md).
@@ -113,6 +122,11 @@ The BrainLFNet inference code is distributed under the
 The pretrained BrainLFNet weights are licensed under
 [Creative Commons Attribution-ShareAlike 4.0 International](LICENSES/CC-BY-SA-4.0.txt)
 (CC BY-SA 4.0). See [model attribution and terms](MODEL_LICENSE.md).
+
+The optional [FullHead T1 segmentation weights](preprocessing/nnunet/model/README.md)
+are available under [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt) for
+noncommercial use. The preprocessing code is distributed under GPL v3
+with additional permissions for individual files where indicated.
 
 The MNI152 template and associated example data remain subject to their
 [original terms](examples/mni152/COPYING). See [third-party notices](THIRD_PARTY_NOTICES.md).

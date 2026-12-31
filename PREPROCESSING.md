@@ -1,24 +1,97 @@
-# Preparing inputs
+# From structural MRI to BrainLFNet inputs
 
-## MRI and segmentation
+Start with an unstripped whole-head T1-weighted MRI in millimeters, including
+the scalp and face. Use 3D NIfTI (.nii or .nii.gz) in the correct orientation.
+A brain-only scan cannot establish scalp positions. Use a fresh output folder
+on a local disk. The program stages MRI data there temporarily. Keep MRI data,
+masks, logs, and subject results private.
 
-Prepare aligned segmentation and electrode volumes using a suitable
-external head-modeling workflow. Start from a T1-weighted MRI with full scalp
-coverage and, when available, a co-registered T2 image. Segment the tissues,
-check skull and CSF continuity, and fit the 72 disc electrodes to the same
-head. A numerical field solve is unnecessary for network inference.
+Both routes use a 72-position 10–10 cap with 16 mm diameter, 3 mm thick discs.
+They stop before meshing and FEM. Choose the route explicitly. A failed run
+does not switch methods.
 
-The study used paired T1/T2 data, ROAST v4.0 and SPM12. Consult the
-[ROAST project](https://github.com/andypotatohy/roast) for its head-model
-and electrode conventions. Verify the tissue mapping and electrode order in
-your own outputs. Software versions and fitting algorithms may differ.
+## ROAST with SPM12
+
+This route is closest to the study, which used T1 **and** T2. T1 alone is
+also supported. Install the base Python requirements, a licensed MATLAB
+installation supporting [batch execution](https://www.mathworks.com/help/matlab/ref/matlabwindows.html),
+and [ROAST v4.0](https://github.com/andypotatohy/roast) with its bundled SPM12
+and required toolboxes. Use the release layout containing `start_seg.m`,
+`electrodePlacement.m`, `lib/spm12`, `capInfo.xlsx`, and `eTPM.nii`.
+Use a local ASCII path for the software and the work folder.
+
+```bash
+python preprocess.py --backend roast --t1 T1.nii.gz --t2 T2.nii.gz --roast-dir /path/to/roast --output-dir runs/head
+```
+
+Omit `--t2` if unavailable. Pass `--matlab "/path/to/matlab"` if MATLAB is
+outside PATH. Python runs [prepare_head.m](preprocessing/roast/prepare_head.m)
+in the background. The script calls ROAST functions for RAS orientation,
+10-voxel padding, optional T2 realignment, segmentation, tissue cleanup,
+landmark mapping and electrode placement. It reads electrode names from the
+BrainLFNet checkpoint configuration. No ROAST source edits, custom location
+file, SPM Standalone installation or separate MATLAB Runtime are needed.
+The adapter uses upstream internal functions. Check compatibility before
+changing ROAST versions.
+
+## FullHead T1 with nnU-Net
+
+This optional [Python path](preprocessing/nnunet/README.md) requires only the two external resource files
+`eTPM.nii` and `capInfo.xlsx` from ROAST v4.0. Place both in one folder or
+pass the ROAST root. The [expected SHA-256 values](preprocessing/common.py)
+are checked before use. The code does not invoke MATLAB, SPM or their runtimes.
+
+Install the CPU or CUDA build of PyTorch appropriate for your system first.
+For Git checkouts install [Git LFS](https://git-lfs.com/) and run
+`git lfs pull` to fetch the [FullHead weights](preprocessing/nnunet/model/README.md).
+Skip this step when the archive contains the full weights.
+
+```bash
+python -m pip install -r requirements-nnunet.txt
+python preprocess.py --backend nnunet --t1 T1.nii.gz --roast-dir /path/to/resources --output-dir runs/head
+```
+
+Use a different output directory when comparing routes. Select `--device cpu`
+or `--device cuda:0` to override automatic device selection. The default
+matches the study spacing while preserving scan directions, pads the MRI,
+then segments the head. Inferior coverage is shortened where possible,
+retaining a 20 mm margin below sustained brain coverage plus padding.
+This is a field-of-view heuristic. Inspect inferior anatomy. For already
+prepared scans, `--no-auto-crop` skips both spacing adjustment and neck
+trimming. RAS reorientation and 10-voxel padding still apply.
+
+The T1 model, probability cleanup, Python template registration and cap
+fitting differ from the study workflow. Tissue boundaries, field maps and
+local dose may change. Inspect results independently before using either
+route in research. The BrainLFNet paper's performance estimates do not
+validate this alternative pipeline.
+
+## Inspect and predict
+
+Check `tissue.nii.gz` and `electrodes.nii.gz` together in a NIfTI viewer.
+Inspect scalp coverage, skull and CSF continuity, orientation, inferior
+cuts and cap positions. `centroids.tsv` lists electrode mask centers in
+world RAS millimeters. `preparation.json` records the method, input
+modalities, channel order, and number of shared scalp/electrode voxels.
+ROAST may assign both labels at the scalp surface. We preserve the separate
+channels. Inspect reported contacts, placement warnings and image boundaries.
+
+```bash
+python predict.py --tissue runs/head/tissue.nii.gz --electrodes runs/head/electrodes.nii.gz --only Cz C3 C4 Fz Pz FT7 Fp2 TP7 P8 --device cpu --output-dir runs/fields
+python synthesize.py runs/fields runs/tes.nii.gz --montage examples/tes.json
+python synthesize.py runs/fields runs/ti.nii.gz --montage examples/ti.json
+```
+
+Omit `--only` for all 71 active columns. Reuse the prediction folder for
+new montages whose active columns are available. Existing mask files from
+other workflows can be used directly if they meet the contract below.
 
 ## NIfTI contract
 
 Use two 3D integer volumes with the same shape and affine. Preserve the
 native physical grid, orient both volumes to RAS+, and include sufficient
 padding for the complete cap. Use millimeters. A missing units tag is
-interpreted as millimeters. The command does not register or resample inputs.
+interpreted as millimeters. The prediction command does not register or resample inputs.
 Use nearest-neighbor interpolation for labels if upstream alignment is required.
 
 | Tissue label | Meaning |
@@ -64,5 +137,5 @@ The test data had approximately 1.20 × 0.9375 × 0.9375 mm spacing. For
 custom inputs, the software warns if the grid spacing differs from the
 test cohort. It preserves the supplied grid. The standard template
 demonstrates the software and does not reproduce an individual from the
-study. The offline preprocessing tools are not bundled. See the
+study. See the
 [template citations and license](THIRD_PARTY_NOTICES.md).
