@@ -7,6 +7,7 @@ on a local disk. The program stages MRI data there temporarily. Keep MRI data,
 masks, logs, and subject results private.
 
 Both routes use a 72-position 10–10 cap with 16 mm diameter, 3 mm thick discs.
+Both can also [place additional 10–05 electrodes](#additional-positions).
 They stop before meshing and FEM. Choose the route explicitly. A failed run
 does not switch methods.
 
@@ -85,6 +86,37 @@ local dose may change. Inspect results independently before using either
 route in research. The BrainLFNet paper's performance estimates do not
 validate this alternative pipeline.
 
+## Additional positions
+
+Append `--extra-electrodes` and the desired 10–05 names to either preparation
+command. For example, choose one of these routes.
+
+```bash
+python preprocess.py --backend roast --roast-dir /path/to/roast --t1 T1.nii.gz --extra-electrodes AFp3h AFp4h --output-dir runs/extended
+python preprocess.py --backend nnunet --t1 T1.nii.gz --extra-electrodes AFp3h AFp4h --output-dir runs/extended
+```
+
+Use scalp positions from the `10-05` sheet of the verified ROAST
+`capInfo.xlsx`. Names are matched case-insensitively during preparation.
+Omit sites already in the [default array](checkpoints/model_config.json),
+including Iz. Landmarks (LPA, RPA, Nz), legacy aliases (T3–T6) and
+extended Ex sites are excluded. No additional template download is needed.
+
+The default `electrodes.nii.gz` retains its original labels. Each added
+site has its own binary mask in `extra_electrodes/<NAME>.nii.gz`.
+`centroids.tsv` lists all positions. Use the canonical names recorded in
+`preparation.json` for prediction and montage files.
+
+```bash
+python predict.py --prepared-dir runs/extended --only AFp3h C3 AFp4h --output-dir runs/selected
+```
+
+The columns follow the order in `--only`. Omitting this option predicts
+the default active sites followed by the additional positions in request
+order. All use the same Iz. Neighboring candidates can overlap because
+they are modeled independently. Check physical separation before combining
+sites in a montage. Inspect all masks on the subject's anatomy.
+
 ## Inspect and predict
 
 Check `tissue.nii.gz` and `electrodes.nii.gz` together in a NIfTI viewer.
@@ -96,12 +128,12 @@ ROAST may assign both labels at the scalp surface. We preserve the separate
 channels. Inspect reported contacts, placement warnings and image boundaries.
 
 ```bash
-python predict.py --tissue runs/head/tissue.nii.gz --electrodes runs/head/electrodes.nii.gz --only Cz C3 C4 Fz Pz FT7 Fp2 TP7 P8 --device cpu --output-dir runs/fields
+python predict.py --prepared-dir runs/head --only Cz C3 C4 Fz Pz FT7 Fp2 TP7 P8 --device cpu --output-dir runs/fields
 python synthesize.py runs/fields runs/tes.nii.gz --montage examples/tes.json
 python synthesize.py runs/fields runs/ti.nii.gz --montage examples/ti.json
 ```
 
-For the full default array, omit `--only` in the command above. Reuse the prediction folder for
+For all prepared positions, omit `--only` in the command above. Reuse the prediction folder for
 new montages whose active columns are available. Existing mask files from
 other workflows can be used directly if they meet the contract below.
 
@@ -143,8 +175,8 @@ different world or scanner frame.
 
 ## Custom electrode masks
 
-The preprocessing tools place the default array. For other active positions,
-prepare your own masks on the same grid as the tissue volume. Each
+For positions outside the template or to supply your own placement,
+prepare masks on the same grid as the tissue volume. Each
 `--active-mask NAME FILE` takes a distinct name and a binary NIfTI file
 (1 inside the electrode, 0 elsewhere, excluding gel). Use the same disc
 geometry as in the [evaluation](MODEL_CARD.md#generalization-to-unseen-electrode-positions).

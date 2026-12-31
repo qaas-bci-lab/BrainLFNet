@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # BrainLFNet contributors, 2026-12-31. Python adaptation of ROAST
 # (Yu Huang and the Parra Lab, CCNY). See THIRD_PARTY_NOTICES.md.
-"""Python implementation of 10-10 cap fitting.
+"""Python implementation of 10-10 and 10-05 cap fitting.
 
 The geometric construction follows ``fitCap2individual.m``: transform the
 unit-sphere cap template using nasion/inion/preauricular landmarks, project
@@ -17,10 +17,11 @@ from typing import Iterable, Mapping, Sequence
 
 import nibabel as nib
 import numpy as np
-from openpyxl import load_workbook
 from scipy import ndimage
 from scipy.interpolate import CubicSpline
 from scipy.spatial import cKDTree
+
+from ..common import load_cap_template
 
 
 CENTRAL_ELECTRODES = ("Oz", "POz", "Pz", "CPz", "Cz", "FCz", "Fz", "AFz", "Fpz")
@@ -155,21 +156,6 @@ def _box_closing(mask: np.ndarray, size: int) -> np.ndarray:
 
 def _box_opening(mask: np.ndarray, size: int) -> np.ndarray:
     return _box_morphology(_box_morphology(mask, size, "erode"), size, "dilate")
-
-
-def load_cap_template(cap_info: str | Path) -> tuple[list[str], np.ndarray]:
-    """Load the 10-05 unit-sphere template (the superset of 10-10)."""
-    workbook = load_workbook(Path(cap_info), read_only=True, data_only=True)
-    sheet = workbook["10-05"]
-    names: list[str] = []
-    coordinates: list[tuple[float, float, float]] = []
-    for row in sheet.iter_rows(values_only=True):
-        if row[0] is None:
-            continue
-        names.append(str(row[0]))
-        coordinates.append((float(row[1]), float(row[2]), float(row[3])))
-    workbook.close()
-    return names, np.asarray(coordinates, dtype=float)
 
 
 def scalp_surface(mask: np.ndarray, *, matlab_order: bool = False) -> np.ndarray:
@@ -528,7 +514,7 @@ def fit_1010_electrodes(
     *,
     voxel_sizes: Sequence[float] | None = None,
 ) -> CapFitResult:
-    """Fit requested 10-10 electrodes to a segmented head mask.
+    """Fit requested 10-05 template positions to a segmented head mask.
 
     ``landmarks_voxel`` must contain nasion, inion, right/RPA, and left/LPA
     in zero-based NIfTI voxel coordinates. The method expects an axis-aligned,
@@ -640,6 +626,7 @@ def build_electrode_and_gel_masks(
     electrode_thickness_mm: float,
     gel_diameter_mm: float,
     gel_thickness_mm: float,
+    cap_size: int | None = None,
 ) -> None:
     """Voxelise discs using the legacy point-cloud and rounding convention."""
     shape = tuple(int(value) for value in reference_image.shape[:3])
@@ -708,8 +695,9 @@ def build_electrode_and_gel_masks(
                 raise RuntimeError(f"{kind} {label} overlaps a preceding channel")
             target[indices] = label
 
-    assign_clouds(electrode_labels, electrode_clouds, "electrode")
-    assign_clouds(gel_labels, gel_clouds, "gel")
+    # Only the default array shares a label volume. Alternatives can overlap.
+    assign_clouds(electrode_labels, electrode_clouds[:cap_size], "electrode")
+    assign_clouds(gel_labels, gel_clouds[:cap_size], "gel")
     # The sampled shell can occasionally round one voxel back into the head.
     # Keep the exported boundary-condition masks disjoint from all tissues,
     # as required by the downstream model and pipeline QC.
@@ -721,10 +709,8 @@ def build_electrode_and_gel_masks(
     gel_path = Path(gel_path).resolve()
     electrode_path.parent.mkdir(parents=True, exist_ok=True)
     gel_path.parent.mkdir(parents=True, exist_ok=True)
-    for data, path, description in (
-        (electrode_labels, electrode_path, "legacy-compatible disc electrode labels"),
-        (gel_labels, gel_path, "legacy-compatible conductive gel labels"),
-    ):
+
+    def save(data, path, description):
         header = reference_image.header.copy()
         header.set_data_dtype(np.uint8)
         header["descrip"] = description
@@ -732,3 +718,12 @@ def build_electrode_and_gel_masks(
         output.set_sform(affine, code=int(reference_image.header["sform_code"]))
         output.set_qform(None, code=0)
         nib.save(output, str(path))
+
+    save(electrode_labels, electrode_path, "legacy-compatible disc electrode labels")
+    save(gel_labels, gel_path, "legacy-compatible conductive gel labels")
+    if cap_size is not None:
+        for name, cloud in zip(result.names[cap_size:], electrode_clouds[cap_size:]):
+            mask = np.zeros(shape, dtype=np.uint8)
+            assign_clouds(mask, [cloud], name)
+            mask[head_mask] = 0
+            save(mask, electrode_path.parent / f"extra_{name}.nii", name)

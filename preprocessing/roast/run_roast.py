@@ -1,5 +1,6 @@
 """Run the original ROAST routines in a private working directory."""
 import gzip
+import json
 import os
 from pathlib import Path
 import shutil
@@ -12,7 +13,7 @@ def stage_scan(source, target):
         shutil.copyfileobj(src, dst)
 
 
-def run(t1, t2, resources, work, config, matlab):
+def run(t1, t2, resources, work, config, matlab, extras=()):
     for name in ("start_seg.m", "electrodePlacement.m", "lib/spm12/spm.m"):
         if not (resources / name).is_file():
             raise FileNotFoundError(resources / name)
@@ -23,6 +24,7 @@ def run(t1, t2, resources, work, config, matlab):
         os.environ,
         BRAINLFNET_ROAST=str(resources),
         BRAINLFNET_CONFIG=str(config),
+        BRAINLFNET_EXTRAS=json.dumps(extras),
         BRAINLFNET_STAGE=str(work),
     )
     subprocess.run(

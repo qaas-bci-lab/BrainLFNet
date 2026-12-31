@@ -8,7 +8,7 @@ import nibabel as nib
 import numpy as np
 
 from preprocess import CONFIG, prepare
-from preprocessing.common import check_inputs, export_inputs
+from preprocessing.common import check_extra_names, check_inputs, export_inputs
 
 NAMES = json.loads(CONFIG.read_text(encoding="utf-8"))["electrodes"]
 
@@ -79,6 +79,48 @@ class PreprocessingTest(unittest.TestCase):
     def test_output_protection(self):
         with self.assertRaises(FileExistsError):
             prepare("roast", self.t, self.path, self.path)
+
+    def test_extra_site_names(self):
+        from openpyxl import Workbook
+
+        book = Workbook()
+        book.active.title = "10-05"
+        for name in ("C3", "Iz", "AFp3h", "FFC3h", "LPA", "Ex1", "T3"):
+            book.active.append([name, 0, 0, 1])
+        path = self.path / "capInfo.xlsx"
+        book.save(path)
+        self.assertEqual(check_extra_names(["ffc3h", "AFp3h"], NAMES, path), ["FFC3h", "AFp3h"])
+        for sites in (["bad"], ["Iz"], ["c3"], ["AFp3h", "afp3h"], ["LPA"], ["T3"], ["Ex1"]):
+            self.assertRaises(ValueError, check_extra_names, sites, NAMES, path)
+
+    def test_extra_candidates_keep_independent_masks(self):
+        out = self.path / "prepared"
+        out.mkdir()
+        extras = ["FFC3h", "AFp3h"]
+        for j, name in enumerate(extras):
+            mask = np.zeros_like(self.labels)
+            mask[6:8, 6, 6+j:8+j] = 1
+            nib.save(nib.Nifti1Image(mask, np.eye(4)), self.path / f"extra_{name}.nii")
+        export_inputs(self.t, self.c, out, NAMES, extras)
+        np.testing.assert_array_equal(nib.load(out / "electrodes.nii.gz").dataobj, self.cap)
+        lines = (out / "centroids.tsv").read_text().splitlines()
+        self.assertEqual(lines[-2:], ["FFC3h\t6.500000\t6.000000\t6.500000",
+                                      "AFp3h\t6.500000\t6.000000\t7.500000"])
+        for name in extras:
+            result = nib.load(out / "extra_electrodes" / f"{name}.nii.gz")
+            original = nib.load(self.path / f"extra_{name}.nii")
+            np.testing.assert_array_equal(result.dataobj, original.dataobj)
+
+    def test_extra_rejects_reference_overlap(self):
+        self.cap.flat[171] = 0
+        self.cap[7, 7, 7] = 72
+        self.write()
+        out = self.path / "prepared"
+        out.mkdir()
+        mask = (self.cap == 72).astype(np.uint8)
+        nib.save(nib.Nifti1Image(mask, np.eye(4)), self.path / "extra_FFC3h.nii")
+        with self.assertRaisesRegex(ValueError, "overlaps Iz"):
+            export_inputs(self.t, self.c, out, NAMES, ["FFC3h"])
 
     def test_wrong_resources(self):
         (self.path / "eTPM.nii").write_bytes(b"wrong")

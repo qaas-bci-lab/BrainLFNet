@@ -1,14 +1,14 @@
 # BrainLFNet
 
-BrainLFNet predicts subject-specific electric-field leadfields from MRI-derived
-head models. It uses tissue anatomy and electrode locations to predict each
-column. In held-out subjects, it generalized to **12 previously unseen
-10–05 electrode positions** without retraining or fine-tuning.
+BrainLFNet is a deep learning framework for predicting subject-specific
+electric-field leadfields from structural MRI. By default, BrainLFNet generates
+leadfields for a 10–10 electrode array and can also generalize to previously
+unseen electrode positions without retraining or fine-tuning.
 
-Predict the positions you need using the default array or
-[custom electrode masks](#custom-electrode-masks). Reuse those columns to
-synthesize transcranial electrical stimulation (tES) fields and temporal
-interference (TI) envelopes for different montages and currents.
+The predicted leadfield enables efficient synthesis of electric fields for
+different montages and current configurations, supporting both conventional
+transcranial electrical stimulation (tES) and temporal interference (TI)
+stimulation.
 
 ![BrainLFNet workflow on MNI152](examples/mni152/BrainLFNet.gif)
 
@@ -51,9 +51,26 @@ run this command from the repository root.
 
 ```bash
 python preprocess.py --backend nnunet --t1 T1.nii.gz --output-dir runs/head
+python predict.py --prepared-dir runs/head --output-dir runs/fields
 ```
 
 Both routes produce aligned masks for the same prediction and synthesis commands.
+
+### Add 10–05 positions
+
+Select additional electrodes by name. Both **nnU-Net** and **ROAST** map
+them onto the individual scalp during preprocessing. For example, add two
+positions and predict them alongside C3 and F3.
+
+```bash
+python preprocess.py --backend nnunet --t1 T1.nii.gz --extra-electrodes AFp3h AFp4h --output-dir runs/extended
+python predict.py --prepared-dir runs/extended --only C3 F3 AFp3h AFp4h --output-dir runs/selected
+python synthesize.py runs/selected runs/afp3h.nii.gz --column AFp3h
+```
+
+Omit `--only` to predict the default array followed by all added sites.
+Iz remains the common reference. See [placement and ROAST examples](PREPROCESSING.md#additional-positions)
+or supply [your own masks](#custom-electrode-masks).
 
 ## Try the MNI152 template
 

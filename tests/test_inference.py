@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,7 +7,7 @@ import nibabel as nib
 import numpy as np
 import torch
 
-from brainlfnet.inference import columns, inputs, predict, load_model, ELECTRODES
+from brainlfnet.inference import columns, inputs, predict, predict_prepared, load_model, ELECTRODES
 from brainlfnet.nifti import load_prediction, export_map
 from brainlfnet.synthesis import synthesize_tes, synthesize_ti
 
@@ -94,6 +95,37 @@ class InferenceTest(unittest.TestCase):
         b = {"C3": 1, "Iz": -1}
         np.testing.assert_allclose(synthesize_tes(data, a, names), data[:, 1] - data[:, 0])
         np.testing.assert_allclose(synthesize_ti(data, a, b, names), synthesize_ti(other, a, b, order))
+
+    def test_prepared_order_and_legacy_folder(self):
+        for src, dest in [(self.tissue, "tissue"), (self.cap, "electrodes")]:
+            nib.save(nib.load(src), self.root / f"{dest}.nii.gz")
+        info = self.root / "preparation.json"
+        meta = {"electrodes": ELECTRODES}
+        info.write_text(json.dumps(meta))
+        baseline = predict_prepared(self.root, self.root / "base", only=["C3"])
+        folder = self.root / "extra_electrodes"
+        folder.mkdir()
+        path = folder / "AFp3h.nii.gz"
+        self.save((np.asarray(nib.load(self.cap).dataobj) == 2).astype(np.uint8), path)
+        meta["extra_electrodes"] = ["AFp3h"]
+        info.write_text(json.dumps(meta))
+        mixed = predict_prepared(self.root, self.root / "mixed", only=["AFp3h", "C3"])
+        values, names, _ = load_prediction(mixed)
+        self.assertEqual(names, ("AFp3h", "C3"))
+        np.testing.assert_array_equal(values[:, 1], load_prediction(baseline)[0][:, 0])
+        self.assertFalse(np.allclose(values[:, 0], values[:, 1]))
+        full = predict_prepared(self.root, self.root / "full")
+        all_fields, order, _ = load_prediction(full)
+        self.assertEqual(order, (*columns(), "AFp3h"))
+        np.testing.assert_array_equal(all_fields[:, -1], values[:, 0])
+        for only in (["C3", "C3"], ["Iz"], ["FFC3h"]):
+            self.assertRaises(ValueError, predict_prepared, self.root, self.root / "bad", only=only)
+        path.unlink()
+        self.assertRaises(FileNotFoundError, predict_prepared, self.root, self.root / "bad")
+        for bad in (["C3"], ["Iz"], ["../outside"], ["AFp3h", "afp3h"]):
+            meta["extra_electrodes"] = bad
+            info.write_text(json.dumps(meta))
+            self.assertRaises(ValueError, predict_prepared, self.root, self.root / "bad")
 
     def test_invalid_custom_inputs(self):
         path = self.root / "mask.nii"

@@ -3,7 +3,8 @@
 ## Intended use
 
 Research on fast electric-field prediction and current-pattern screening.
-BrainLFNet accepts the default 72-position array or
+BrainLFNet accepts the default 72-position 10–10 array,
+[additional 10–05 positions](PREPROCESSING.md#additional-positions) or
 [custom electrode masks](PREPROCESSING.md#custom-electrode-masks).
 Each forward pass uses six one-hot tissue channels and two binary masks
 for the active site and Iz to predict a three-component response per voxel.
@@ -42,6 +43,12 @@ positions in the 21 held-out subjects. We computed one relative L2 error
 over all 12 columns per subject and report the mean ± SD across subjects.
 The evaluation retained Iz as the reference and used the same disc
 geometry (16 mm diameter, 3 mm thickness).
+
+Both preprocessing routes can place additional candidates by name.
+The study evaluated AFp3h, AFp4h, FFC3h, FFC4h, CCP3h, CCP4h, FTT7h,
+FTT8h, PPO3h, PPO4h, POO3h and POO4h using ROAST. The reported error
+applies to these positions and the study workflow. Other template sites
+and the optional nnU-Net workflow require separate validation.
 
 ## Data and reproducibility
 

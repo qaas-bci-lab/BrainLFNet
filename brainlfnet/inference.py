@@ -133,6 +133,33 @@ def predict_columns(model, tissue, cap, ijk, names, *, active_masks=None, image=
         yield field
 
 
+def predict_prepared(prepared_dir, output_dir, *, only=None, valid_mask=None,
+                     checkpoint=WEIGHTS, device="cpu"):
+    """Read a preprocess.py directory. Preserve the requested column order."""
+    folder = Path(prepared_dir)
+    info = json.loads((folder / "preparation.json").read_text(encoding="utf-8"))
+    if info.get("electrodes") != list(ELECTRODES):
+        raise ValueError("Prepared cap does not match the default electrode order")
+    extras = info.get("extra_electrodes", [])
+    if not isinstance(extras, list) or not all(
+        isinstance(n, str) and n.isascii() and n.isalnum() for n in extras
+    ):
+        raise ValueError("Invalid prepared electrode names")
+    available = active_names([*columns(), *extras])
+    names = available if only is None else active_names(only)
+    masks = {}
+    for name in names:
+        if name not in available:
+            raise ValueError(f"No prepared electrode for {name!r}")
+        if name in extras:
+            path = folder / "extra_electrodes" / f"{name}.nii.gz"
+            if not path.is_file():
+                raise FileNotFoundError(path)
+            masks[name] = path
+    return _predict(folder / "tissue.nii.gz", folder / "electrodes.nii.gz", output_dir,
+                    names, masks, None, valid_mask, checkpoint, device)
+
+
 def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
             active_masks=None, reference_mask=None, checkpoint=WEIGHTS, device="cpu"):
     """Predict cap columns selected by only, then each name in the active_masks mapping.
@@ -140,9 +167,6 @@ def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
     With custom masks, cap columns are opt-in. Pass electrodes=None and a binary
     Iz reference_mask to run without the default cap.
     """
-    out = Path(output_dir)
-    if out.exists():
-        raise FileExistsError(f"Choose a new prediction directory: {out}")
     if active_masks is not None and not isinstance(active_masks, dict):
         raise ValueError("Supply active_masks as a dictionary of names and mask paths")
     if reference_mask is not None and (not active_masks or only is not None):
@@ -150,6 +174,15 @@ def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
     custom = tuple(active_masks) if active_masks is not None else ()
     standard = () if custom and only is None else columns(only)
     names = active_names(standard + custom)
+    return _predict(tissue, electrodes, output_dir, names, active_masks, reference_mask,
+                    valid_mask, checkpoint, device)
+
+
+def _predict(tissue, electrodes, output_dir, names, active_masks, reference_mask,
+             valid_mask, checkpoint, device):
+    out = Path(output_dir)
+    if out.exists():
+        raise FileExistsError(f"Choose a new prediction directory: {out}")
     image, labels, cap, ijk = inputs(tissue, electrodes, valid_mask, reference_mask=reference_mask)
     model = load_model(checkpoint, device)
     shape = (len(ijk), len(names), 3)
@@ -175,8 +208,9 @@ def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
         meta = dict(shape=shape, columns=names, reference="Iz", units="V/m per mA",
                     components="model grid x,y,z", weights_sha256=CONFIG["sha256"],
                     e_scale=CONFIG["e_scale"], masked=valid_mask is not None, device=str(device))
-        if custom:
-            meta.update(custom_columns=custom, reference_source="mask" if reference_mask else "cap")
+        if active_masks:
+            meta.update(custom_columns=list(active_masks),
+                        reference_source="mask" if reference_mask else "cap")
         (stage / "prediction.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         stage.rename(out)
     return out

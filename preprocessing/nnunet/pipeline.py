@@ -1,4 +1,4 @@
-"""Full-head T1 segmentation, template registration and 10-10 placement."""
+"""Full-head T1 segmentation, template registration and electrode placement."""
 import hashlib
 import json
 import os
@@ -42,7 +42,7 @@ def checked_calibration():
     return config["log_probability_bias"]
 
 
-def run(t1, resources, work, names, device, auto_crop):
+def run(t1, resources, work, names, device, auto_crop, extras=()):
     if tuple(names) != tuple(STANDARD_1010):
         raise ValueError("Cap ordering differs from the BrainLFNet checkpoint")
     bias = checked_calibration()
@@ -70,9 +70,9 @@ def run(t1, resources, work, names, device, auto_crop):
     image = nib.Nifti1Image(extend_inferior_padding(labels, 10), reference.affine)
     image.header.set_xyzt_units("mm")
     nib.save(image, tissue)
-    print("Registering template and fitting 72 electrodes", flush=True)
+    print(f"Registering template and fitting {len(names) + len(extras)} electrodes", flush=True)
     points = register_python(padded, resources / "eTPM.nii")
-    cap = place_electrodes(tissue, points, resources / "capInfo.xlsx", work)
+    cap = place_electrodes(tissue, points, resources / "capInfo.xlsx", work, extras)
     return (
         tissue,
         cap,

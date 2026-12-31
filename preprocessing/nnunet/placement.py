@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # BrainLFNet contributors, 2026-12-31. Python adaptation of ROAST
 # (Yu Huang and the Parra Lab, CCNY). See THIRD_PARTY_NOTICES.md.
-"""Model-independent spatial preparation and 10-10 electrode placement."""
+"""Model-independent spatial preparation and electrode placement."""
 
 from __future__ import annotations
 
@@ -65,8 +65,9 @@ def place_electrodes(
     landmarks: dict,
     cap_info: Path,
     output_dir: Path,
+    extras=(),
 ) -> Path:
-    """Fit a 72-position cap from the segmentation transform."""
+    """Fit the default cap and requested 10-05 sites in one projection."""
     subject = "head"
     electrode_path = output_dir / f"{subject}_LF_mask_elec.nii"
     gel_path = output_dir / f"{subject}_LF_mask_gel.nii"
@@ -83,7 +84,7 @@ def place_electrodes(
         tissue_image.affine,
         landmarks,
         cap_info,
-        STANDARD_1010,
+        (*STANDARD_1010, *extras),
         voxel_sizes=tissue_image.header.get_zooms()[:3],
     )
     build_electrode_and_gel_masks(
@@ -96,10 +97,11 @@ def place_electrodes(
         electrode_thickness_mm=3.0,
         gel_diameter_mm=16.0,
         gel_thickness_mm=3.0,
+        cap_size=len(STANDARD_1010),
     )
     electrode = np.asarray(nib.load(str(electrode_path), mmap=False).dataobj, dtype=np.uint8)
     gel = np.asarray(nib.load(str(gel_path), mmap=False).dataobj, dtype=np.uint8)
-    expected = set(range(1, len(fitted.names) + 1))
+    expected = set(range(1, len(STANDARD_1010) + 1))
     if (
         set(np.unique(electrode).tolist()) - {0} != expected
         or set(np.unique(gel).tolist()) - {0} != expected
