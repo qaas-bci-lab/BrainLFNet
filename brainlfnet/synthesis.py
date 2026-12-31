@@ -4,7 +4,7 @@ from numbers import Real
 
 import numpy as np
 
-from .inference import columns
+from .inference import active_names, columns
 
 
 def synthesize_tes(leadfield, currents, names=None):
@@ -12,7 +12,7 @@ def synthesize_tes(leadfield, currents, names=None):
 
     Include any Iz current explicitly. Unspecified currents are zero.
     """
-    active = columns(names)
+    active = columns() if names is None else active_names(names)
     if leadfield.ndim != 3 or leadfield.shape[1:] != (len(active), 3):
         raise ValueError("Expected leadfield with shape [N, number of active columns, 3]")
     if not isinstance(currents, Mapping) or not currents:

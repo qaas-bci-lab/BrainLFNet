@@ -2,11 +2,12 @@
 
 ## Intended use
 
-Research on fast electric-field prediction and current-pattern screening
-within a fixed 72-position cap. The reference electrode is Iz. A fixed
-checkpoint maps six one-hot tissue channels and two binary electrode
-masks to one three-component response per voxel. Inputs and outputs are
-described in [PREPROCESSING.md](PREPROCESSING.md).
+Research on fast electric-field prediction and current-pattern screening.
+BrainLFNet accepts the default 72-position array or
+[custom electrode masks](PREPROCESSING.md#custom-electrode-masks).
+Each forward pass uses six one-hot tissue channels and two binary masks
+for the active site and Iz to predict a three-component response per voxel.
+The electrode name is used only to identify the resulting column.
 
 - Three-dimensional residual encoder–decoder with multiscale source
   re-injection and a dilated bottleneck, base width 16, 5,914,595 parameters.
@@ -33,6 +34,15 @@ selected the EMA checkpoint. The full held-out evaluation used all 71 columns
 on the valid GM/WM support with FP64 potential differencing for the FEM
 reference. The model weights were unchanged by this reference re-evaluation.
 
+### Generalization to unseen electrode positions
+
+Without retraining or fine-tuning, the same checkpoint achieved a vector
+REL-L2 of **0.121 ± 0.009** against FEM at 12 previously unseen 10–05
+positions in the 21 held-out subjects. We computed one relative L2 error
+over all 12 columns per subject and report the mean ± SD across subjects.
+The evaluation retained Iz as the reference and used the same disc
+geometry (16 mm diameter, 3 mm thickness).
+
 ## Data and reproducibility
 
 The [IXI Dataset](https://brain-development.org/ixi-dataset/) is available
@@ -55,8 +65,8 @@ option. It was not used to train or evaluate the published BrainLFNet model.
 
 Outputs estimate an isotropic numerical reference and inherit its segmentation,
 conductivity and electrode assumptions. Performance on other imaging protocols,
-tissue definitions, cap layouts, electrode geometries or reference conventions
-has not been established by these examples. Maximal field location, local
+tissue definitions, arbitrary layouts, electrode geometries or reference
+conventions remains unverified. Maximal field location, local
 dose and off-target exposure can vary even with good global agreement.
 Confirm consequential configurations independently. This software provides
 no clinical recommendations, safety limits or evidence of efficacy.

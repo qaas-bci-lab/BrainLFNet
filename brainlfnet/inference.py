@@ -47,21 +47,36 @@ def read_mask(path, maximum, reference=None):
     return img, data.astype(np.uint8)
 
 
-def inputs(tissue_path, electrode_path, valid_mask=None):
+def _electrode_mask(path, image, tissue):
+    _, mask = read_mask(path, 1, image)
+    if not mask.any():
+        raise ValueError(f"{path}: empty electrode mask")
+    labels = tissue[mask != 0]
+    if np.any((labels != 0) & (labels != 5)):
+        raise ValueError(f"{path}: electrode overlaps brain, CSF or bone")
+    return mask
+
+
+def inputs(tissue_path, electrode_path, valid_mask=None, *, reference_mask=None):
+    if (electrode_path is None) == (reference_mask is None):
+        raise ValueError("Supply either the default cap or a binary Iz mask")
     image, tissue = read_mask(tissue_path, 5)
     spacing = nib.affines.voxel_sizes(image.affine)
     template = MODEL_DIR.parent / "examples" / "mni152"
     is_template = (
         Path(tissue_path).resolve() == template / "tissue.nii.gz"
-        and Path(electrode_path).resolve() == template / "electrodes.nii.gz"
+        and (electrode_path is None or Path(electrode_path).resolve() == template / "electrodes.nii.gz")
         and np.allclose(spacing, 1.0)
     )
     if not is_template and not np.allclose(spacing, [1.20, 0.9375, 0.9375], atol=0.01, rtol=0):
         warnings.warn("Spacing differs from the test cohort. No resampling is performed.")
-    _, cap = read_mask(electrode_path, 72, image)
-    missing = np.setdiff1d(np.arange(1, 73), np.unique(cap))
-    if missing.size:
-        raise ValueError(f"Missing electrode labels: {missing.tolist()}")
+    if reference_mask is not None:
+        cap = _electrode_mask(reference_mask, image, tissue) * 72
+    else:
+        _, cap = read_mask(electrode_path, 72, image)
+        missing = np.setdiff1d(np.arange(1, 73), np.unique(cap))
+        if missing.size:
+            raise ValueError(f"Missing electrode labels: {missing.tolist()}")
     keep = (tissue == 1) | (tissue == 2)
     if valid_mask is not None:
         _, valid = read_mask(valid_mask, 1, image)
@@ -78,8 +93,24 @@ def columns(only=None):
     return names
 
 
+def active_names(names):
+    """Validate the ordered names of predicted columns, including custom sites."""
+    if isinstance(names, str):
+        raise ValueError("Expected a sequence of active electrode names")
+    names = tuple(names)
+    seen = {"iz"}
+    for name in names:
+        if (not isinstance(name, str) or not name or name.strip() != name
+                or not name.isprintable() or name.casefold() in seen):
+            raise ValueError("Supply distinct, nonempty active names (Iz excluded)")
+        seen.add(name.casefold())
+    if not names:
+        raise ValueError("At least one active electrode is required")
+    return names
+
+
 @torch.inference_mode()
-def predict_columns(model, tissue, cap, ijk, names):
+def predict_columns(model, tissue, cap, ijk, names, *, active_masks=None, image=None):
     device = next(model.parameters()).device
     volume = torch.empty((1, 8, *tissue.shape), device=device, dtype=torch.float32)
     labels = torch.from_numpy(tissue).to(device)
@@ -89,7 +120,13 @@ def predict_columns(model, tissue, cap, ijk, names):
     volume[0, 7] = electrodes == 72
     query = torch.as_tensor(ijk, device=device, dtype=torch.long)[None]
     for name in names:
-        volume[0, 6] = electrodes == ELECTRODES.index(name) + 1
+        if active_masks and name in active_masks:
+            mask = _electrode_mask(active_masks[name], image, tissue)
+            if np.any(cap[mask != 0] == 72):
+                raise ValueError(f"{name}: active mask overlaps Iz")
+            volume[0, 6] = torch.from_numpy(mask).to(device)
+        else:
+            volume[0, 6] = electrodes == ELECTRODES.index(name) + 1
         field = (model(volume, query)[0] * CONFIG["e_scale"]).cpu().numpy()
         if not np.isfinite(field).all():
             raise FloatingPointError(f"Nonfinite output for {name}")
@@ -97,12 +134,23 @@ def predict_columns(model, tissue, cap, ijk, names):
 
 
 def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
-            checkpoint=WEIGHTS, device="cpu"):
+            active_masks=None, reference_mask=None, checkpoint=WEIGHTS, device="cpu"):
+    """Predict cap columns selected by only, then each name in the active_masks mapping.
+
+    With custom masks, cap columns are opt-in. Pass electrodes=None and a binary
+    Iz reference_mask to run without the default cap.
+    """
     out = Path(output_dir)
     if out.exists():
         raise FileExistsError(f"Choose a new prediction directory: {out}")
-    names = columns(only)
-    image, labels, cap, ijk = inputs(tissue, electrodes, valid_mask)
+    if active_masks is not None and not isinstance(active_masks, dict):
+        raise ValueError("Supply active_masks as a dictionary of names and mask paths")
+    if reference_mask is not None and (not active_masks or only is not None):
+        raise ValueError("A binary Iz reference requires custom active masks and no cap columns")
+    custom = tuple(active_masks) if active_masks is not None else ()
+    standard = () if custom and only is None else columns(only)
+    names = active_names(standard + custom)
+    image, labels, cap, ijk = inputs(tissue, electrodes, valid_mask, reference_mask=reference_mask)
     model = load_model(checkpoint, device)
     shape = (len(ijk), len(names), 3)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -112,7 +160,9 @@ def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
         arr = np.lib.format.open_memmap(stage / "leadfield_gmwm.npy", mode="w+",
                                         dtype=np.float32, shape=shape)
         try:
-            for j, field in enumerate(predict_columns(model, labels, cap, ijk, names)):
+            fields = predict_columns(model, labels, cap, ijk, names, active_masks=active_masks,
+                                     image=image)
+            for j, field in enumerate(fields):
                 arr[:, j] = field
                 print(f"{j+1}/{len(names)}  {names[j]} – Iz", flush=True)
             arr.flush()
@@ -125,6 +175,8 @@ def predict(tissue, electrodes, output_dir, *, valid_mask=None, only=None,
         meta = dict(shape=shape, columns=names, reference="Iz", units="V/m per mA",
                     components="model grid x,y,z", weights_sha256=CONFIG["sha256"],
                     e_scale=CONFIG["e_scale"], masked=valid_mask is not None, device=str(device))
+        if custom:
+            meta.update(custom_columns=custom, reference_source="mask" if reference_mask else "cap")
         (stage / "prediction.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         stage.rename(out)
     return out

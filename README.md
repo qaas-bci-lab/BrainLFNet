@@ -1,9 +1,14 @@
 # BrainLFNet
 
-BrainLFNet predicts a subject-specific leadfield from MRI-derived head
-models. Once the 71 vector fields are available, different current patterns
-can be used to synthesize tES fields and temporal interference (TI) envelopes
-without running the network again.
+BrainLFNet predicts subject-specific electric-field leadfields from MRI-derived
+head models. It uses tissue anatomy and electrode locations to predict each
+column. In held-out subjects, it generalized to **12 previously unseen
+10–05 electrode positions** without retraining or fine-tuning.
+
+Predict the positions you need using the default array or
+[custom electrode masks](#custom-electrode-masks). Reuse those columns to
+synthesize transcranial electrical stimulation (tES) fields and temporal
+interference (TI) envelopes for different montages and currents.
 
 ![BrainLFNet workflow on MNI152](examples/mni152/BrainLFNet.gif)
 
@@ -77,7 +82,7 @@ Expected magnitudes are approximately **0.1650 V/m** for C3–Iz and
 Small numerical differences across devices are expected.
 See the [example input checksums and dimensions](examples/mni152/README.md).
 
-For a full leadfield, omit `--only` and use a fresh output directory.
+For the full default array, omit `--only` and use a fresh output directory.
 
 ```bash
 python predict.py --tissue examples/mni152/tissue.nii.gz --electrodes examples/mni152/electrodes.nii.gz --output-dir runs/full
@@ -91,11 +96,36 @@ two input paths above with `runs/fixture/tissue.nii.gz` and
 python examples/phantom.py runs/fixture
 ```
 
+## Custom electrode masks
+
+The mask determines the location. The name identifies the column in the
+output and in montage files. Keep **Iz** as the common reference.
+See the [mask requirements](PREPROCESSING.md#custom-electrode-masks).
+
+Given your own aligned binary masks for AFp3h, AFp4h and Iz, predict two
+columns without preparing the default array.
+
+```bash
+python predict.py --tissue tissue.nii.gz --reference-mask Iz.nii.gz --active-mask AFp3h AFp3h.nii.gz --active-mask AFp4h AFp4h.nii.gz --output-dir runs/custom
+python synthesize.py runs/custom runs/afp3h.nii.gz --column AFp3h
+```
+
+If you already have a prepared cap, use `--electrodes` to take Iz from it.
+With `--active-mask`, only the custom sites are predicted unless you also
+select cap sites with `--only`. This example produces C3 followed by AFp3h.
+
+```bash
+python predict.py --tissue runs/head/tissue.nii.gz --electrodes runs/head/electrodes.nii.gz --only C3 --active-mask AFp3h AFp3h.nii.gz --output-dir runs/mixed
+```
+
+Use the saved names in tES or TI montage files, e.g.
+`{"currents_mA": {"AFp3h": 1, "C3": -1}}` for the mixed example.
+
 ## Work with the result
 
 | File | Contents |
 |---|---|
-| `leadfield_gmwm.npy` | Float32 [N, K, 3] response in V/m per mA. K is 71 or the requested subset. |
+| `leadfield_gmwm.npy` | Float32 [N, K, 3] response in V/m per mA. K is the number of predicted columns. |
 | `leadfield_geometry.npz` | Voxel indices, affine, shape, spacing, ordered active electrode names and Iz reference. |
 | `prediction.json` | Field conventions, normalization, model hash, device and selected domain. |
 | NIfTI maps | tES magnitude, individual column magnitude or maximum TI envelope in V/m. Voxels outside the selected domain are zero. |

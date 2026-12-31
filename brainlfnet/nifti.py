@@ -4,7 +4,7 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
-from .inference import columns
+from .inference import active_names
 
 
 def load_prediction(folder):
@@ -12,7 +12,7 @@ def load_prediction(folder):
     data = np.load(folder / "leadfield_gmwm.npy", mmap_mode="r", allow_pickle=False)
     with np.load(folder / "leadfield_geometry.npz", allow_pickle=False) as g:
         geo = dict(g)
-    names = columns(geo["active_electrodes"].tolist())
+    names = active_names(geo["active_electrodes"].tolist())
     ijk = geo["valid_ijk"]
     if (str(geo["reference"]) != "Iz" or data.shape != (len(ijk), len(names), 3)
             or ijk.shape != (len(data), 3) or ijk.dtype.kind not in "iu"

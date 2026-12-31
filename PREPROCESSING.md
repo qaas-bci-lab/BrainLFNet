@@ -101,15 +101,15 @@ python synthesize.py runs/fields runs/tes.nii.gz --montage examples/tes.json
 python synthesize.py runs/fields runs/ti.nii.gz --montage examples/ti.json
 ```
 
-Omit `--only` for all 71 active columns. Reuse the prediction folder for
+For the full default array, omit `--only` in the command above. Reuse the prediction folder for
 new montages whose active columns are available. Existing mask files from
 other workflows can be used directly if they meet the contract below.
 
 ## NIfTI contract
 
-Use two 3D integer volumes with the same shape and affine. Preserve the
-native physical grid, orient both volumes to RAS+, and include sufficient
-padding for the complete cap. Use millimeters. A missing units tag is
+Use 3D integer volumes with the same shape and affine. Preserve the
+native physical grid, orient all volumes to RAS+, and include sufficient
+padding for the electrodes. Use millimeters. A missing units tag is
 interpreted as millimeters. The prediction command does not register or resample inputs.
 Use nearest-neighbor interpolation for labels if upstream alignment is required.
 
@@ -126,7 +126,7 @@ The model requires exactly this label convention. If a source segmentation
 uses label 6 for air cavities, explicitly map it to 0 after verifying its
 meaning. Do not discard extra labels without verifying their origin.
 
-The separate cap volume contains 0 outside the electrodes. Labels 1–72
+For `--electrodes`, the default cap volume contains 0 outside the electrodes. Labels 1–72
 identify the electrodes in [model_config.json](checkpoints/model_config.json)
 in list order, starting at one. C3 is label 33. Iz is label 72. Exclude gel
 from this mask. All 72 electrode labels must be present even for partial
@@ -140,6 +140,23 @@ references. Output indexing follows `valid_ijk`, zero-based in the NIfTI
 array. Components are along the model grid axes. The affine locates voxels
 in space. Do not treat the three components as already rotated into a
 different world or scanner frame.
+
+## Custom electrode masks
+
+The preprocessing tools place the default array. For other active positions,
+prepare your own masks on the same grid as the tissue volume. Each
+`--active-mask NAME FILE` takes a distinct name and a binary NIfTI file
+(1 inside the electrode, 0 elsewhere, excluding gel). Use the same disc
+geometry as in the [evaluation](MODEL_CARD.md#generalization-to-unseen-electrode-positions).
+
+Supply Iz either as label 72 in `--electrodes` or as a separate binary
+`--reference-mask`. The latter needs no cap and accepts only custom sites.
+Each mask must be nonempty and must avoid brain, CSF and bone. Active
+masks must not overlap Iz. Check placement visually, including Iz and
+the spacing between electrodes used together. The software cannot infer
+an anatomical position from a name or verify that a mask is at Iz.
+
+See [prediction examples](README.md#custom-electrode-masks).
 
 ## MNI152 worked example
 

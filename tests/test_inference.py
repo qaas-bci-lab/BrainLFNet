@@ -8,6 +8,7 @@ import torch
 
 from brainlfnet.inference import columns, inputs, predict, load_model, ELECTRODES
 from brainlfnet.nifti import load_prediction, export_map
+from brainlfnet.synthesis import synthesize_tes, synthesize_ti
 
 
 class InferenceTest(unittest.TestCase):
@@ -70,6 +71,52 @@ class InferenceTest(unittest.TestCase):
         t[0, 0, 0] = 9
         self.save(t, self.tissue)
         self.assertRaisesRegex(ValueError, "integer", inputs, self.tissue, self.cap)
+
+    def test_custom_sites_and_mixed_montages(self):
+        cap = np.asarray(nib.load(self.cap).dataobj)
+        iz, c3, site = [self.root / f"{n}.nii" for n in ("Iz", "C3", "new")]
+        self.save((cap == 72).astype(np.uint8), iz)
+        self.save((cap == 33).astype(np.uint8), c3)
+        moved = np.zeros_like(cap)
+        moved[-2, 8:11, 9:12] = 1
+        self.save(moved, site)
+        mixed = predict(self.tissue, self.cap, self.root / "mixed", only=["C3"],
+                        active_masks={"New1": site})
+        custom = predict(self.tissue, None, self.root / "custom", reference_mask=iz,
+                         active_masks={"New1": site, "C3": c3})
+        data, names, _ = load_prediction(mixed)
+        other, order, _ = load_prediction(custom)
+        self.assertEqual(names, ("C3", "New1"))
+        self.assertEqual(order, ("New1", "C3"))
+        np.testing.assert_allclose(data, other[:, ::-1])
+        self.assertFalse(np.allclose(data[:, 0], data[:, 1]))
+        a = {"New1": 1, "C3": -1}
+        b = {"C3": 1, "Iz": -1}
+        np.testing.assert_allclose(synthesize_tes(data, a, names), data[:, 1] - data[:, 0])
+        np.testing.assert_allclose(synthesize_ti(data, a, b, names), synthesize_ti(other, a, b, order))
+
+    def test_invalid_custom_inputs(self):
+        path = self.root / "mask.nii"
+        out = self.root / "invalid"
+        for name in ("Iz", "iz", "", "C3", "c3"):
+            with self.assertRaises(ValueError):
+                predict(self.tissue, self.cap, out, only=["C3"], active_masks={name: path})
+        self.assertRaises(ValueError, columns, ["New1"])
+        self.assertRaises(ValueError, predict, self.tissue, None, out, reference_mask=path)
+        self.assertRaises(ValueError, predict, self.tissue, self.cap, out,
+                          active_masks={"New1": path}, reference_mask=path)
+        cap = np.asarray(nib.load(self.cap).dataobj)
+        for label, value, message in [(1, 0, "empty"), (1, 2, "integer"), (72, 1, "Iz"),
+                                      (1, 1, "brain"), (1, 1, "affine")]:
+            mask = (cap == label).astype(np.uint8) * value
+            if message == "brain":
+                mask[8, 8, 8] = 1
+            if message == "affine":
+                self.affine[0, 3] = 1
+            self.save(mask, path)
+            with self.assertRaisesRegex(ValueError, message):
+                predict(self.tissue, self.cap, out, active_masks={"New1": path})
+            self.assertFalse(out.exists())
 
     def test_subset_and_nifti(self):
         valid = np.zeros((17, 19, 21), np.uint8)
