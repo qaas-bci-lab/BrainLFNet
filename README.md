@@ -38,9 +38,17 @@ memory is insufficient. The BrainLFNet checkpoint is included as an ordinary fil
 [Prepare subject-specific inputs](PREPROCESSING.md) with one of two optional
 Python commands. Use **ROAST** with MATLAB and SPM12 for the study workflow
 (T1 with optional T2). Use **nnU-Net** for T1-only processing without MATLAB
-or SPM. Both require external ROAST resources. The nnU-Net route uses
-additional dependencies and separately licensed segmentation weights.
-Both produce aligned masks for the same prediction and synthesis commands.
+or SPM. The first nnU-Net run downloads two ROAST templates (about 84 MB)
+into a local cache. Later runs use the verified cache offline.
+
+After installing the [nnU-Net dependencies and weights](PREPROCESSING.md#fullhead-t1-with-nnu-net),
+run this command from the repository root.
+
+```bash
+python preprocess.py --backend nnunet --t1 T1.nii.gz --output-dir runs/head
+```
+
+Both routes produce aligned masks for the same prediction and synthesis commands.
 
 ## Try the MNI152 template
 

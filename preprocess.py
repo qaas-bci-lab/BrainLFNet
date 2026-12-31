@@ -10,7 +10,7 @@ CONFIG = Path(__file__).resolve().parent / "checkpoints" / "model_config.json"
 
 
 def prepare(
-    backend, t1, output_dir, roast_dir, t2=None, matlab=None, device=None, no_auto_crop=False
+    backend, t1, output_dir, roast_dir=None, t2=None, matlab=None, device=None, no_auto_crop=False
 ):
     output = Path(output_dir).resolve()
     if output.exists():
@@ -19,14 +19,15 @@ def prepare(
         if t2 or matlab:
             raise ValueError("nnunet uses T1 only. Omit --t2 and --matlab.")
     elif backend == "roast":
+        if not roast_dir:
+            raise ValueError("--roast-dir is required for the roast backend")
         if device or no_auto_crop:
             raise ValueError("--device and --no-auto-crop apply only to nnunet")
     else:
         raise ValueError("Select roast or nnunet")
     t1 = Path(t1).resolve()
     t2 = Path(t2).resolve() if t2 else None
-    resources = Path(roast_dir).resolve()
-    check_inputs(t1, t2, resources)
+    resources = check_inputs(t1, t2, roast_dir)
     names = json.loads(CONFIG.read_text(encoding="utf-8"))["electrodes"]
     if len(set(names)) != 72 or len(names) != 72 or names[-1] != "Iz":
         raise ValueError("Invalid cap configuration")
@@ -61,7 +62,10 @@ def main():
     parser.add_argument("--backend", required=True, choices=("roast", "nnunet"))
     parser.add_argument("--t1", required=True)
     parser.add_argument("--t2", help="Optional second MRI for roast")
-    parser.add_argument("--roast-dir", required=True, help="ROAST root or nnunet template folder")
+    parser.add_argument(
+        "--roast-dir",
+        help="Required ROAST root for roast. Optional local template folder for nnunet.",
+    )
     parser.add_argument("--matlab", help="MATLAB executable for roast (default: matlab on PATH)")
     parser.add_argument("--device", help="nnunet device, e.g. cpu or cuda:0")
     parser.add_argument(

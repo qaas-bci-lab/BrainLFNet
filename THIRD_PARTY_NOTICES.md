@@ -56,7 +56,9 @@ and [project notices](https://github.com/andypotatohy/roast/blob/v4.0/README.md)
 ROAST identifies GPL v3 or later for its scripts and states an intended
 non-commercial use. Check with the upstream maintainers if the scope matters
 to your use. This repository does not grant rights to the separately supplied
-`eTPM.nii` or `capInfo.xlsx`. Obtain the original files from ROAST. No ROAST
+`eTPM.nii` or `capInfo.xlsx`. The nnU-Net path retrieves the unmodified files from
+[ROAST v4.0](https://github.com/andypotatohy/roast/tree/5d71b76183e75debdb19a5dd8e233aa6c9fe5ece)
+on first use unless a local directory is supplied. No ROAST
 library binaries, SPM installation or MATLAB Runtime files are included.
 Please cite [Huang et al., 2019](https://doi.org/10.1088/1741-2552/ab208d).
 

@@ -36,10 +36,8 @@ changing ROAST versions.
 
 ## FullHead T1 with nnU-Net
 
-This optional [Python path](preprocessing/nnunet/README.md) requires only the two external resource files
-`eTPM.nii` and `capInfo.xlsx` from ROAST v4.0. Place both in one folder or
-pass the ROAST root. The [expected SHA-256 values](preprocessing/common.py)
-are checked before use. The code does not invoke MATLAB, SPM or their runtimes.
+This [Python workflow](preprocessing/nnunet/README.md) runs without MATLAB,
+SPM or a ROAST installation.
 
 Install the CPU or CUDA build of PyTorch appropriate for your system first.
 For Git checkouts install [Git LFS](https://git-lfs.com/) and run
@@ -48,8 +46,29 @@ Skip this step when the archive contains the full weights.
 
 ```bash
 python -m pip install -r requirements-nnunet.txt
-python preprocess.py --backend nnunet --t1 T1.nii.gz --roast-dir /path/to/resources --output-dir runs/head
+python preprocess.py --backend nnunet --t1 T1.nii.gz --output-dir runs/head
 ```
+
+### First run and offline use
+
+On first use, the program downloads two files (about 84 MB in total) directly
+from the pinned ROAST v4.0 release. See the [upstream terms](THIRD_PARTY_NOTICES.md#roast).
+The requests contain no MRI data. Each file is checked against its expected
+[size and SHA-256 digest](preprocessing/resources.py) before it enters the cache.
+
+- The default cache is `~/.cache/brainlfnet/roast-v4.0` under your home directory.
+  Set `BRAINLFNET_CACHE_DIR` to change the parent of `roast-v4.0`.
+- With valid cached files, installed dependencies and both model weights present,
+  repeat the command offline with a new output directory. Only missing or
+  invalid cached files trigger another download.
+- For a first run on an offline machine, transfer
+  [eTPM.nii](https://raw.githubusercontent.com/andypotatohy/roast/5d71b76183e75debdb19a5dd8e233aa6c9fe5ece/eTPM.nii)
+  and [capInfo.xlsx](https://raw.githubusercontent.com/andypotatohy/roast/5d71b76183e75debdb19a5dd8e233aa6c9fe5ece/capInfo.xlsx)
+  to one folder. Add `--roast-dir /path/to/folder` to the nnU-Net command.
+  This reads only the specified files and fails if either is missing or invalid.
+  An existing ROAST v4.0 root also works.
+
+### Device and field of view
 
 Use a different output directory when comparing routes. Select `--device cpu`
 or `--device cuda:0` to override automatic device selection. The default

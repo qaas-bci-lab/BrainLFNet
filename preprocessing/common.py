@@ -1,12 +1,7 @@
-import hashlib
-
 import nibabel as nib
 import numpy as np
 
-ROAST_FILES = {
-    "eTPM.nii": "cdbc0543f28e7b3ae625b4074ba5cae816deae86e8ad7bb8a3b8f670f916da59",
-    "capInfo.xlsx": "b5740fe4b0ecf3b7b25d76800a7f3efad42e142ec228739ab638d6bcb8fca38e",
-}
+from .resources import resolve_resources
 
 
 def check_inputs(t1, t2, roast_dir):
@@ -34,10 +29,7 @@ def check_inputs(t1, t2, roast_dir):
             raise ValueError(
                 "T1 and T2 have identical voxel data. Supply a distinct T2 or omit --t2."
             )
-    for name, digest in ROAST_FILES.items():
-        path = roast_dir / name
-        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError(f"Unexpected ROAST resource: {name}. See PREPROCESSING.md")
+    return resolve_resources(roast_dir)
 
 
 def export_inputs(tissue, electrodes, output, names):
